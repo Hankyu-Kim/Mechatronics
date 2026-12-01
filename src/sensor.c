@@ -63,7 +63,7 @@ void Beacon_Detector_Init(void)
 // Motor Control
 // ==========================================
 
-#define LEFT_MOTOR_SCALE  (7.45f / 8.0f)
+#define LEFT_MOTOR_SCALE  (7.55f / 8.0f)
 #define DIFFERENTIAL_SCALE 0.8f
 
 void Motor_Control(MotorState state, unsigned int motor_speed)
@@ -103,7 +103,7 @@ void Motor_Control(MotorState state, unsigned int motor_speed)
         default:
             PWM_SetDutyCycle(LEFT_PWM, 0);
             PWM_SetDutyCycle(RIGHT_PWM, 0);
-//            IO_PortsWritePort(MOTOR_PORT, 0);
+            IO_PortsWritePort(MOTOR_PORT, 0);
             return;
     }
 
@@ -119,20 +119,19 @@ void Motor_Control(MotorState state, unsigned int motor_speed)
 // Bumper Sensor
 // ==========================================
 
-bool Read_Bumper(BumperEnum bumper_enum)
+uint8_t Read_Bumper()
 {
-    unsigned int read_pin;
+    int right = AD_ReadADPin(RIGHT_BUMPER);
+    if (right > bumper_threshold) {
+        return 1;
+    }
+    
+    int left = AD_ReadADPin(LEFT_BUMPER);
+    if (left > bumper_threshold) {
+        return 2;
+    }
 
-    if (bumper_enum == BUMPER_LEFT)
-        read_pin = LEFT_BUMPER;
-    else if (bumper_enum == BUMPER_RIGHT)
-        read_pin = RIGHT_BUMPER;
-    else
-        return false;
-
-    int value = AD_ReadADPin(read_pin);
-
-    return (value > bumper_threshold);
+    return 0;
 }
 
 // ==========================================
@@ -197,8 +196,8 @@ bool Read_IR_Tape_Sensor(IrTapeSensorEnum ir_enum)
 
 void Flywheel_Start()
 {
-    PWM_SetDutyCycle(FLYWHEEL1_PIN, 400);
-    PWM_SetDutyCycle(FLYWHEEL2_PIN, 400);
+    PWM_SetDutyCycle(FLYWHEEL1_PIN, 350);
+    PWM_SetDutyCycle(FLYWHEEL2_PIN, 350);
 }
 
 void Feed_Ball()
@@ -206,11 +205,16 @@ void Feed_Ball()
     RC_SetPulseTime(SERVO_PIN, 1850); // feed ball
 }
 
-void Flywheel_Stop()
+void Servo_Reset()
 {
     RC_SetPulseTime(SERVO_PIN, 1000); // Servo motor come back to starting position
+}
+
+void Flywheel_Stop()
+{
     PWM_SetDutyCycle(FLYWHEEL1_PIN, 0);
     PWM_SetDutyCycle(FLYWHEEL2_PIN, 0);
+//    RC_SetPulseTime(SERVO_PIN, 1000);
 }
 
 bool Read_Beacon_Detector()

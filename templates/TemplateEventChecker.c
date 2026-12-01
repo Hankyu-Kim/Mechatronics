@@ -183,19 +183,17 @@ uint8_t CheckBumper(void)
 {
     static uint8_t lastState = 0;
 
-    uint8_t currentState =
-        Read_Bumper(BUMPER_LEFT) ||
-        Read_Bumper(BUMPER_RIGHT);
+    uint8_t currentState = Read_Bumper();
 
     uint8_t returnVal = FALSE;
 
     // Detect rising edge
-    if (currentState == 1 && lastState == 0) {
+    if (currentState != lastState) {
 
         ES_Event thisEvent;
 
         thisEvent.EventType = CHECK_BUMPER;
-        thisEvent.EventParam = 1;
+        thisEvent.EventParam = currentState; // 1 = left, 2 right
 
         returnVal = PostTemplateFSM(thisEvent);
     }

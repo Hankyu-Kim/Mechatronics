@@ -76,12 +76,16 @@ typedef enum {
     DETOUR_DRIVE_FORWARD3,
     DETOUR_RIGHT_TURN2,
     SHOOT_START,
+    SERVO_RESET,
+    SHOOT_AGAIN,
     SHOOT_END,
     DETECTING,
     APPROACHING,
     BACKING_UP,
-    DETECTING2,
-    AIMING,
+//    DETECTING2,
+    AIMING_RIGHT,
+    AIMING_LEFT,
+    STOPPING,
     ROTATING,
 } TemplateFSMState_t;
 
@@ -102,19 +106,23 @@ static const char *StateNames[] = {
     "DETOUR_DRIVE_FORWARD3",
     "DETOUR_RIGHT_TURN2",
     "SHOOT_START",
+    "SERVO_RESET",
+    "SHOOT_AGAIN",
     "SHOOT_END",
     "DETECTING",
     "APPROACHING",
     "BACKING_UP",
-    "DETECTING2",
-    "AIMING",
+//    "DETECTING2",
+    "AIMING_RIGHT",
+    "AIMING_LEFT",
+    "STOPPING",
     "ROTATING"
 };
 
 
 static TemplateFSMState_t CurrentState = InitPState; // <- change enum name to match ENUM
 static uint8_t MyPriority;
-static uint8_t Shooted = 1;
+static uint8_t last_bumped;
 
 
 /*******************************************************************************
@@ -298,7 +306,6 @@ switch (CurrentState) {
                 nextState = SHOOT_START;
                 makeTransition = TRUE;
                 ThisEvent.EventType = ES_NO_EVENT;
-                Shooted = 1;
             }
             
             else if (other_side == 0) {
@@ -372,7 +379,7 @@ switch (CurrentState) {
     case DETOUR_DRIVE_BACK:
         if (ThisEvent.EventType == ES_ENTRY) {
             Motor_Control(REAR_DRIVE, 750);
-            ES_Timer_InitTimer(DETOUR_TIMER, 800);
+            ES_Timer_InitTimer(DETOUR_TIMER, 1700);
         }
 
         else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == DETOUR_TIMER) {
@@ -389,7 +396,7 @@ switch (CurrentState) {
     case DETOUR_RIGHT_TURN:
         if (ThisEvent.EventType == ES_ENTRY) {
             Motor_Control(TURN_RIGHT, 750);
-            ES_Timer_InitTimer(DETOUR_TIMER, 1100); // should be 90 degree
+            ES_Timer_InitTimer(DETOUR_TIMER, 1200); // should be 90 degree
         }
 
         else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == DETOUR_TIMER) {
@@ -403,20 +410,21 @@ switch (CurrentState) {
         }
     break;
     
+    
     case DETOUR_DRIVE_FORWARD:
         if (ThisEvent.EventType == ES_ENTRY) {
             Motor_Control(FORWARD_DRIVE, 750);
-            ES_Timer_InitTimer(DETOUR_TIMER, 1750); // should be 90 degree
+            ES_Timer_InitTimer(DETOUR_TIMER, 3200); // should be 90 degree
         }
         
-        else if (ThisEvent.EventType == CHECK_IR_PATTERN) {
-            uint8_t center = (ThisEvent.EventParam >> 4) & 1; 
-            if (center == 1) {
-                nextState = ALLIGNING;
-                makeTransition = TRUE;
-                ThisEvent.EventType = ES_NO_EVENT;
-            }
-        }
+//        else if (ThisEvent.EventType == CHECK_IR_PATTERN) {
+//            uint8_t center = (ThisEvent.EventParam >> 4) & 1; 
+//            if (center == 1) {
+//                nextState = ALLIGNING;
+//                makeTransition = TRUE;
+//                ThisEvent.EventType = ES_NO_EVENT;
+//            }
+//        }
 
         else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == DETOUR_TIMER) {
             nextState = DETOUR_LEFT_TURN;
@@ -432,7 +440,7 @@ switch (CurrentState) {
     case DETOUR_LEFT_TURN:
         if (ThisEvent.EventType == ES_ENTRY) {
             Motor_Control(TURN_LEFT, 750);
-            ES_Timer_InitTimer(DETOUR_TIMER, 1200); // should be 90 degree
+            ES_Timer_InitTimer(DETOUR_TIMER, 1000); // should be 90 degree
         }
 
         else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == DETOUR_TIMER) {
@@ -449,7 +457,7 @@ switch (CurrentState) {
     case DETOUR_DRIVE_FORWARD2:
         if (ThisEvent.EventType == ES_ENTRY) {
             Motor_Control(FORWARD_DRIVE, 750);
-            ES_Timer_InitTimer(DETOUR_TIMER, 3200); // should be 90 degree
+            ES_Timer_InitTimer(DETOUR_TIMER, 3400); // should be 90 degree
         }
         
         else if (ThisEvent.EventType == CHECK_IR_PATTERN) {
@@ -475,7 +483,7 @@ switch (CurrentState) {
     case DETOUR_LEFT_TURN2:
         if (ThisEvent.EventType == ES_ENTRY) {
             Motor_Control(TURN_LEFT, 750);
-            ES_Timer_InitTimer(DETOUR_TIMER, 1200); // should be 90 degree
+            ES_Timer_InitTimer(DETOUR_TIMER, 1100); // should be 90 degree
         }
 
         else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == DETOUR_TIMER) {
@@ -492,7 +500,7 @@ switch (CurrentState) {
     case DETOUR_DRIVE_FORWARD3:
         if (ThisEvent.EventType == ES_ENTRY) {
             Motor_Control(FORWARD_DRIVE, 750);
-            ES_Timer_InitTimer(DETOUR_TIMER, 1750); // should be 90 degree
+            ES_Timer_InitTimer(DETOUR_TIMER, 2800); // should be 90 degree
         }
         
         else if (ThisEvent.EventType == CHECK_IR_PATTERN) {
@@ -535,13 +543,51 @@ switch (CurrentState) {
     case SHOOT_START:
         if (ThisEvent.EventType == ES_ENTRY) {
             Motor_Control(STOP, 0); // stop driving
+            Servo_Reset();
             Flywheel_Start();
             ES_Timer_InitTimer(SHOOTING_TIMER, 2000); // wait enough time
         }        
 
         else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == SHOOTING_TIMER) {
             Feed_Ball();
-            nextState = SHOOT_END;
+            Flywheel_Stop();
+            nextState = SERVO_RESET;
+            makeTransition = TRUE;
+            ThisEvent.EventType = ES_NO_EVENT;
+        }
+
+        else if (ThisEvent.EventType == ES_EXIT) {
+            ES_Timer_StopTimer(SHOOTING_TIMER);
+        }
+    break;
+    
+    case SERVO_RESET:
+        if (ThisEvent.EventType == ES_ENTRY) {
+            ES_Timer_InitTimer(SHOOTING_TIMER, 2000); // wait enough time
+        }        
+
+        else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == SHOOTING_TIMER) {
+            Servo_Reset();
+            nextState = SHOOT_AGAIN;
+            makeTransition = TRUE;
+            ThisEvent.EventType = ES_NO_EVENT;
+        }
+
+        else if (ThisEvent.EventType == ES_EXIT) {
+            ES_Timer_StopTimer(SHOOTING_TIMER);
+        }
+    break;
+    
+    case SHOOT_AGAIN:
+        if (ThisEvent.EventType == ES_ENTRY) {
+            Flywheel_Start();
+            ES_Timer_InitTimer(SHOOTING_TIMER, 2000); // wait enough time
+        }        
+
+        else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == SHOOTING_TIMER) {
+            Feed_Ball();
+            Flywheel_Stop();
+            nextState = ON_TAPE;
             makeTransition = TRUE;
             ThisEvent.EventType = ES_NO_EVENT;
         }
@@ -553,21 +599,14 @@ switch (CurrentState) {
     
     case SHOOT_END:
         if (ThisEvent.EventType == ES_ENTRY) {
-            ES_Timer_InitTimer(SHOOTING_TIMER, 2000); // wait enough time
+            ES_Timer_InitTimer(SHOOTING_TIMER, 3000); // wait enough time
         }        
 
         else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == SHOOTING_TIMER) {
-            Flywheel_Stop();
-            
-            if (!Shooted) {
-                nextState = SHOOT_START;
-            }
-            else {
-                nextState = ON_TAPE;
-            }
+            Servo_Reset();
+            nextState = STOPPING;
             makeTransition = TRUE;
             ThisEvent.EventType = ES_NO_EVENT;
-            Shooted--;
         }
 
         else if (ThisEvent.EventType == ES_EXIT) {
@@ -600,7 +639,14 @@ switch (CurrentState) {
             Motor_Control(FORWARD_DRIVE, 750);
         }
 
-        if (ThisEvent.EventType == CHECK_BUMPER) {
+        if (ThisEvent.EventType == CHECK_BUMPER && ThisEvent.EventParam == 1) { // right
+            last_bumped = 1;
+            nextState = BACKING_UP;
+            makeTransition = TRUE;
+            ThisEvent.EventType = ES_NO_EVENT;
+        }
+        if (ThisEvent.EventType == CHECK_BUMPER && ThisEvent.EventParam == 2) { // left
+            last_bumped = 2;
             nextState = BACKING_UP;
             makeTransition = TRUE;
             ThisEvent.EventType = ES_NO_EVENT;
@@ -614,9 +660,16 @@ switch (CurrentState) {
         }
 
         else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == BACKING_UP_TIMER) {
-            nextState = DETECTING2;
-            makeTransition = TRUE;
-            ThisEvent.EventType = ES_NO_EVENT;
+            if (last_bumped == 1) {
+                nextState = AIMING_RIGHT;
+                makeTransition = TRUE;
+                ThisEvent.EventType = ES_NO_EVENT;
+            }
+            else if (last_bumped == 2) {
+                nextState = AIMING_LEFT;
+                makeTransition = TRUE;
+                ThisEvent.EventType = ES_NO_EVENT;
+            }
         }
 
         else if (ThisEvent.EventType == ES_EXIT) {
@@ -624,20 +677,21 @@ switch (CurrentState) {
         }
     break;
     
-    case DETECTING2: // 360 turn
-        if (ThisEvent.EventType == ES_ENTRY) {
-            Motor_Control(TURN_RIGHT, 750);
-        }
-
-        else if (ThisEvent.EventType == CHECK_BEACON_DETECTOR) {
-            if (ThisEvent.EventParam == 1) { // detected
-                nextState = AIMING;
-                makeTransition = TRUE;
-                ThisEvent.EventType = ES_NO_EVENT;
-            }
-        }
+//    case DETECTING2: // 360 turn
+//        if (ThisEvent.EventType == ES_ENTRY) {
+//            Motor_Control(TURN_LEFT, 750);
+//        }
+//
+//        else if (ThisEvent.EventType == CHECK_BEACON_DETECTOR) {
+//            if (ThisEvent.EventParam == 1) { // detected
+//                nextState = AIMING;
+//                makeTransition = TRUE;
+//                ThisEvent.EventType = ES_NO_EVENT;
+//            }
+//        }
+//        break;
         
-    case AIMING: // to the deadbot
+    case AIMING_LEFT: // to the deadbot
         if (ThisEvent.EventType == ES_ENTRY) {
             Motor_Control(TURN_RIGHT, 750);
             ES_Timer_InitTimer(AIMING_TIMER, 800); // should be 90 degree
@@ -647,7 +701,40 @@ switch (CurrentState) {
             nextState = SHOOT_START;
             makeTransition = TRUE;
             ThisEvent.EventType = ES_NO_EVENT;
-            Shooted = 1;
+        }
+
+        else if (ThisEvent.EventType == ES_EXIT) {
+            ES_Timer_StopTimer(AIMING_TIMER);
+        }
+    break;
+    
+    case AIMING_RIGHT: // to the deadbot
+        if (ThisEvent.EventType == ES_ENTRY) {
+            Motor_Control(TURN_RIGHT, 750);
+            ES_Timer_InitTimer(AIMING_TIMER, 800); // should be 90 degree
+        }
+
+        else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == AIMING_TIMER) {
+            nextState = SHOOT_START;
+            makeTransition = TRUE;
+            ThisEvent.EventType = ES_NO_EVENT;
+        }
+
+        else if (ThisEvent.EventType == ES_EXIT) {
+            ES_Timer_StopTimer(AIMING_TIMER);
+        }
+    break;
+    
+    case STOPPING: // to the deadbot
+        if (ThisEvent.EventType == ES_ENTRY) {
+            Motor_Control(STOP, 0);
+            ES_Timer_InitTimer(AIMING_TIMER, 2000); // hold for a while
+        }
+
+        else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == AIMING_TIMER) {
+            nextState = ON_TAPE;
+            makeTransition = TRUE;
+            ThisEvent.EventType = ES_NO_EVENT;
         }
 
         else if (ThisEvent.EventType == ES_EXIT) {

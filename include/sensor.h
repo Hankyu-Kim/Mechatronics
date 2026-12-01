@@ -89,11 +89,12 @@ void Servo_Init(void);
 void Motor_Control(MotorState state, unsigned int motor_speed);
 
 // Sensor Reading
-bool Read_Bumper(BumperEnum bumper_enum);
+uint8_t Read_Bumper();
 bool Read_IR_Tape_Sensor(IrTapeSensorEnum ir_enum);
 
 // Servo Control
 void FeedBall();
+void Servo_Reset();
 
 // Flywheel Motor Control
 void Flywheel_Start();
