@@ -14,6 +14,9 @@ void main(void)
     Motor_Init();
     Bumper_Sensor_Init();
     IR_Tape_Sensor_Init();
+    Flywheel_Motor_Init();
+    Servo_Init();
+    Beacon_Detector_Init();
 
     printf("Starting ES Framework Template\r\n");
     printf("using the 2nd Generation Events & Services Framework\r\n");

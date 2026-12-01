@@ -133,8 +133,8 @@ uint8_t CheckIRPattern(void)
     pattern |= Read_IR_Tape_Sensor(IR_CENTER) << 4;
     pattern |= Read_IR_Tape_Sensor(IR_RIGHT) << 3;
     pattern |= Read_IR_Tape_Sensor(IR_BACK) << 2;
-//    pattern |= Read_IR_Tape_Sensor(IR_SIDE_TWO) << 1;
-//    pattern |= Read_IR_Tape_Sensor(IR_SIDE_THREE);
+    pattern |= Read_IR_Tape_Sensor(IR_SIDE) << 1;
+    pattern |= Read_IR_Tape_Sensor(IR_OTHER_SIDE);
     
 //    printf("IR Pattern: %u %u %u %u %u %u %u %u\r\n",
 //   (pattern >> 7) & 1,
@@ -179,6 +179,57 @@ uint8_t CheckIRPattern(void)
     return returnVal;
 }
 
+uint8_t CheckBumper(void)
+{
+    static uint8_t lastState = 0;
+
+    uint8_t currentState =
+        Read_Bumper(BUMPER_LEFT) ||
+        Read_Bumper(BUMPER_RIGHT);
+
+    uint8_t returnVal = FALSE;
+
+    // Detect rising edge
+    if (currentState == 1 && lastState == 0) {
+
+        ES_Event thisEvent;
+
+        thisEvent.EventType = CHECK_BUMPER;
+        thisEvent.EventParam = 1;
+
+        returnVal = PostTemplateFSM(thisEvent);
+    }
+
+    lastState = currentState;
+
+    return returnVal;
+}
+
+uint8_t CheckBeaconDetector(void)
+{
+    static uint8_t lastState = 0;
+
+    uint8_t currentState = Read_Beacon_Detector();
+    
+//    printf("currentState : %d", currentState);
+
+    uint8_t returnVal = FALSE;
+
+    // Detect rising edge
+    if (currentState == 1 && lastState == 0) {
+
+        ES_Event thisEvent;
+
+        thisEvent.EventType = CHECK_BEACON_DETECTOR;
+        thisEvent.EventParam = 1;
+
+        returnVal = PostTemplateFSM(thisEvent);
+    }
+
+    lastState = currentState;
+
+    return returnVal;
+}
 /* 
  * The Test Harness for the event checkers is conditionally compiled using
  * the EVENTCHECKER_TEST macro (defined either in the file or at the project level).

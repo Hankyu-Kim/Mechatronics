@@ -47,6 +47,8 @@ typedef enum {
     BATTERY_CONNECTED,
     BATTERY_DISCONNECTED,
     CHECK_IR_PATTERN,
+    CHECK_BUMPER,
+    CHECK_BEACON_DETECTOR,
 	/* User-defined events end here */
     NUMBEROFEVENTS,
 } ES_EventTyp_t;
@@ -65,6 +67,8 @@ static const char *EventNames[] = {
 	"BATTERY_CONNECTED",
 	"BATTERY_DISCONNECTED",
     "CHECK_IR_PATTERN",
+    "CHECK_BUMPER",
+    "CHECK_BEACON_DETECTOR",
 	"NUMBEROFEVENTS",
 };
 
@@ -77,7 +81,7 @@ static const char *EventNames[] = {
 
 /****************************************************************************/
 // This is the list of event checking functions
-#define EVENT_CHECK_LIST CheckIRPattern
+#define EVENT_CHECK_LIST CheckIRPattern, CheckBumper, CheckBeaconDetector
 
 /****************************************************************************/
 // These are the definitions for the post functions to be executed when the
@@ -87,11 +91,11 @@ static const char *EventNames[] = {
 #define TIMER0_RESP_FUNC PostTemplateFSM
 #define TIMER1_RESP_FUNC PostTemplateFSM
 #define TIMER2_RESP_FUNC PostTemplateFSM
-#define TIMER3_RESP_FUNC TIMER_UNUSED
-#define TIMER4_RESP_FUNC TIMER_UNUSED
-#define TIMER5_RESP_FUNC TIMER_UNUSED
-#define TIMER6_RESP_FUNC TIMER_UNUSED
-#define TIMER7_RESP_FUNC TIMER_UNUSED
+#define TIMER3_RESP_FUNC PostTemplateFSM
+#define TIMER4_RESP_FUNC PostTemplateFSM
+#define TIMER5_RESP_FUNC PostTemplateFSM
+#define TIMER6_RESP_FUNC PostTemplateFSM
+#define TIMER7_RESP_FUNC PostTemplateFSM
 #define TIMER8_RESP_FUNC TIMER_UNUSED
 #define TIMER9_RESP_FUNC TIMER_UNUSED
 #define TIMER10_RESP_FUNC TIMER_UNUSED
@@ -111,6 +115,11 @@ static const char *EventNames[] = {
 #define ALLIGN_TIMER 0
 #define TURN_TIMER 1
 #define CORRECTING_TIMER 2
+#define DETOUR_TIMER 3
+#define SHOOTING_TIMER 4
+#define BACKING_UP_TIMER 5
+#define AIMING_TIMER 6
+#define ROTATING_TIMER 7
 
 
 /****************************************************************************/

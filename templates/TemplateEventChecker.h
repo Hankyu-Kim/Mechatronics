@@ -59,7 +59,9 @@
  * @modified Gabriel H Elkaim/Max Dunne, 2016.09.12 20:08 */
 uint8_t CheckIRPattern(void);
 
+uint8_t CheckBumper(void);
 
+uint8_t CheckBeaconDetector(void);
 
 #endif	/* TEMPLATEEVENTCHECKER_H */
 

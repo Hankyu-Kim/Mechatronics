@@ -2,6 +2,7 @@
 #include "sensor.h"
 
 int bumper_threshold = 1000;
+int beacon_threshold = 500;
 
 // ==========================================
 // Initialization
@@ -30,20 +31,39 @@ void IR_Tape_Sensor_Init(void)
 {
     IO_PortsSetPortInputs(
         FRONT_IR_PORT,
-        FRONT_LEFT_IR | FRONT_IR | FRONT_RIGHT_IR | CENTER_IR
+        FRONT_LEFT_IR | FRONT_IR | FRONT_RIGHT_IR | CENTER_IR | OTHER_SIDE_IR
     );
 
     IO_PortsSetPortInputs(
         BACK_IR_PORT,
-        RIGHT_IR | CENTER_IR | SIDE_TWO_IR | SIDE_THREE_IR
+        RIGHT_IR | CENTER_IR | SIDE_IR
     );
+}
+
+void Flywheel_Motor_Init(void)
+{
+    PWM_SetFrequency(2000);
+    PWM_AddPins(FLYWHEEL1_PIN | FLYWHEEL2_PIN);
+}
+
+void Servo_Init(void)
+{
+    RC_Init();
+    RC_AddPins(SERVO_PIN);
+    RC_SetPulseTime(SERVO_PIN, 1000); // starting position
+}
+
+void Beacon_Detector_Init(void)
+{
+    AD_Init();
+    AD_AddPins(BEACON_DETECTOR_PIN);
 }
 
 // ==========================================
 // Motor Control
 // ==========================================
 
-#define LEFT_MOTOR_SCALE  (7.5f / 8.0f)
+#define LEFT_MOTOR_SCALE  (7.45f / 8.0f)
 #define DIFFERENTIAL_SCALE 0.8f
 
 void Motor_Control(MotorState state, unsigned int motor_speed)
@@ -83,7 +103,7 @@ void Motor_Control(MotorState state, unsigned int motor_speed)
         default:
             PWM_SetDutyCycle(LEFT_PWM, 0);
             PWM_SetDutyCycle(RIGHT_PWM, 0);
-            IO_PortsWritePort(MOTOR_PORT, 0);
+//            IO_PortsWritePort(MOTOR_PORT, 0);
             return;
     }
 
@@ -156,14 +176,14 @@ bool Read_IR_Tape_Sensor(IrTapeSensorEnum ir_enum)
             read_pin = BACK_IR;
             break;
 
-        case IR_SIDE_TWO:
+        case IR_SIDE:
             read_port = BACK_IR_PORT;
-            read_pin = SIDE_TWO_IR;
+            read_pin = SIDE_IR;
             break;
 
-        case IR_SIDE_THREE:
-            read_port = BACK_IR_PORT;
-            read_pin = SIDE_THREE_IR;
+        case IR_OTHER_SIDE:
+            read_port = FRONT_IR_PORT;
+            read_pin = OTHER_SIDE_IR;
             break;
 
         default:
@@ -175,22 +195,29 @@ bool Read_IR_Tape_Sensor(IrTapeSensorEnum ir_enum)
     return ((data & read_pin) != 0);
 }
 
-// ==========================================
-// GPIO Output Test
-// ==========================================
-
-void GPIO_Test_Init()
+void Flywheel_Start()
 {
-    IO_PortsSetPortOutputs(FLYWHEEL_PORT, FLYWHEEL_PIN);
-    IO_PortsClearPortBits(FLYWHEEL_PORT, FLYWHEEL_PIN);
+    PWM_SetDutyCycle(FLYWHEEL1_PIN, 400);
+    PWM_SetDutyCycle(FLYWHEEL2_PIN, 400);
 }
 
-void GPIO_SetHigh()
+void Feed_Ball()
 {
-    IO_PortsSetPortBits(FLYWHEEL_PORT, FLYWHEEL_PIN);
+    RC_SetPulseTime(SERVO_PIN, 1850); // feed ball
 }
 
-void GPIO_SetLow()
+void Flywheel_Stop()
 {
-    IO_PortsClearPortBits(FLYWHEEL_PORT, FLYWHEEL_PIN);
+    RC_SetPulseTime(SERVO_PIN, 1000); // Servo motor come back to starting position
+    PWM_SetDutyCycle(FLYWHEEL1_PIN, 0);
+    PWM_SetDutyCycle(FLYWHEEL2_PIN, 0);
+}
+
+bool Read_Beacon_Detector()
+{
+    int value = AD_ReadADPin(BEACON_DETECTOR_PIN);
+    
+//    printf("value : %d", value);
+    
+    return (value < beacon_threshold); // low(detected) = 1, high(not detected) = 0 
 }

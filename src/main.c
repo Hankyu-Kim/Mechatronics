@@ -18,6 +18,7 @@ int main(void)
     // ======================================
 
     BOARD_Init();
+    printf("BOARD INITIALIZED\r\n");
     PWM_Init();
 
     Motor_Init();
@@ -25,12 +26,14 @@ int main(void)
     IR_Tape_Sensor_Init();
     
     // flywheel
-    GPIO_Test_Init();
+    Flywheel_Motor_Init();
     
     // servo
-    RC_Init();
-    RC_AddPins(RC_PORTZ08);
-
+    Servo_Init();
+    
+    // beacon detector
+    Beacon_Detector_Init();
+    
     // ======================================
     // Test
     // ======================================
@@ -73,22 +76,25 @@ int main(void)
 //        printf("IR Side 3 : %d\r\n",
 //               Read_IR_Tape_Sensor(IR_SIDE_THREE));
         
-        // Fly wheel test
-        // PWM_SetDutyCycle(PWM_PORTZ06, 1000);
+//        // Servo test
+//        RC_SetPulseTime(RC_PORTZ08, 1000); // starting position
+//        for (volatile int i = 0; i < 900000; i++); // wait for second
+//        RC_SetPulseTime(RC_PORTZ08, 1850); // feed ball
+//        for (volatile int i = 0; i < 900000; i++); // wait for second
+//        
+//        // Fly wheel test
+//        IO_PortsSetPortOutputs(PORTX, PIN7 | PIN8);
+//        IO_PortsWritePort(PORTX, PIN7 | PIN8);
+//        for (volatile int i = 0; i < 1200000; i++);
+//        IO_PortsClearPortBits(PORTX, PIN7 | PIN8);
+//        for (volatile int i = 0; i < 1200000; i++);
+
+//        int beacon_threshold = 1000;
         
-        // Servo test
-        RC_SetPulseTime(RC_PORTZ08, 500);
+        int value = AD_ReadADPin(BEACON_DETECTOR_PIN);
+        printf("value : %d \r\n", value);
 
-        for (volatile int i = 1000; i < 2000; i+=50) {
-
-        RC_SetPulseTime(RC_PORTZ08, i);
-        
-        printf("test");
-        for (volatile int i = 0; i < 500000; i++);
-        }
-
-        // Delay
-        //for (volatile int i = 0; i < 500000; i++);
+//        return (value > beacon_threshold);
     }
 
     return 0;

@@ -6,6 +6,7 @@
 #include "pwm.h"
 #include "IO_Ports.h"
 #include "AD.h"
+#include "RC_Servo.h"
 
 // PWM Pins
 #define LEFT_PWM    PWM_PORTY10
@@ -20,8 +21,8 @@
 #define IN4 PIN6
 
 // Bumper Analog Pins
-#define LEFT_BUMPER  AD_PORTV3
-#define RIGHT_BUMPER AD_PORTV4
+#define LEFT_BUMPER  AD_PORTW5
+#define RIGHT_BUMPER AD_PORTW6
 
 // IR Tape Sensor Ports
 #define FRONT_IR_PORT PORTV
@@ -32,25 +33,22 @@
 #define FRONT_IR   PIN6
 #define FRONT_RIGHT_IR PIN7
 #define CENTER_IR   PIN8
+#define OTHER_SIDE_IR PIN3
 
 // PORTW
 #define RIGHT_IR       PIN3
 #define BACK_IR   PIN4
-#define SIDE_TWO_IR   PIN5
-#define SIDE_THREE_IR PIN6
+#define SIDE_IR   PIN7
 
-// Shooting Pins
-#define FLYWHEEL_PORT PORTZ
-#define FLYWHEEL_PIN  PIN3
+// FLYWHEEL
+#define FLYWHEEL1_PIN PWM_PORTX11 // left
+#define FLYWHEEL2_PIN PWM_PORTY04 // right
 
-#define SERVO_PORT    PORTZ
-#define SERVO_PIN     PIN4
+// Servo Pin
+#define SERVO_PIN RC_PORTZ08
 
-// Servo Parameters
-#define SERVO_PERIOD_US  20000
-#define SERVO_MIN_US      1000
-#define SERVO_CENTER_US   1500
-#define SERVO_MAX_US      2000
+// Beacon Detector Pin
+#define BEACON_DETECTOR_PIN AD_PORTW8
 
 // Motor States
 typedef enum {
@@ -77,14 +75,15 @@ typedef enum {
     IR_CENTER,
     IR_RIGHT,
     IR_BACK,
-    IR_SIDE_TWO,
-    IR_SIDE_THREE
+    IR_SIDE,
+    IR_OTHER_SIDE
 } IrTapeSensorEnum;
 
 // Initialization
 void Motor_Init(void);
 void Bumper_Sensor_Init(void);
 void IR_Tape_Sensor_Init(void);
+void Servo_Init(void);
 
 // Motor Control
 void Motor_Control(MotorState state, unsigned int motor_speed);
@@ -93,8 +92,11 @@ void Motor_Control(MotorState state, unsigned int motor_speed);
 bool Read_Bumper(BumperEnum bumper_enum);
 bool Read_IR_Tape_Sensor(IrTapeSensorEnum ir_enum);
 
-void GPIO_Test_Init();
-void GPIO_SetHigh();
-void GPIO_SetLow();
+// Servo Control
+void FeedBall();
+
+// Flywheel Motor Control
+void Flywheel_Start();
+void Flywheel_Stop();
 
 #endif
