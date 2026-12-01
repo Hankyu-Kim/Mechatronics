@@ -63,7 +63,7 @@ void Beacon_Detector_Init(void)
 // Motor Control
 // ==========================================
 
-#define LEFT_MOTOR_SCALE  (7.55f / 8.0f)
+#define LEFT_MOTOR_SCALE  (7.53f / 8.0f)
 #define DIFFERENTIAL_SCALE 0.8f
 
 void Motor_Control(MotorState state, unsigned int motor_speed)
@@ -89,22 +89,21 @@ void Motor_Control(MotorState state, unsigned int motor_speed)
             IO_PortsWritePort(MOTOR_PORT, IN1 | IN4);
             break;
 
-        case DIFFERENTIAL_LEFT_DRIVE:
-            IO_PortsWritePort(MOTOR_PORT, IN1 | IN3);
-            left_speed = motor_speed * DIFFERENTIAL_SCALE;
-            break;
-
-        case DIFFERENTIAL_RIGHT_DRIVE:
-            IO_PortsWritePort(MOTOR_PORT, IN1 | IN3);
-            right_speed = motor_speed * DIFFERENTIAL_SCALE;
-            break;
+//        case DIFFERENTIAL_LEFT_DRIVE:
+//            left_speed = motor_speed * DIFFERENTIAL_SCALE;
+//            IO_PortsWritePort(MOTOR_PORT, IN1 | IN3);
+//            break;
+//
+//        case DIFFERENTIAL_RIGHT_DRIVE:
+//            right_speed = motor_speed * DIFFERENTIAL_SCALE;
+//            IO_PortsWritePort(MOTOR_PORT, IN1 | IN3);
+//            break;
 
         case STOP:
-        default:
-            PWM_SetDutyCycle(LEFT_PWM, 0);
-            PWM_SetDutyCycle(RIGHT_PWM, 0);
-            IO_PortsWritePort(MOTOR_PORT, 0);
-            return;
+            IO_PortsClearPortBits(MOTOR_PORT, IN1 | IN2 | IN3 | IN4);
+            left_speed = 0;
+            right_speed = 0;
+            break;
     }
 
     // Left motor calibration
@@ -121,15 +120,17 @@ void Motor_Control(MotorState state, unsigned int motor_speed)
 
 uint8_t Read_Bumper()
 {
+    int left = AD_ReadADPin(LEFT_BUMPER);
+    if (left > bumper_threshold) {
+        return 2;
+    }
+    
     int right = AD_ReadADPin(RIGHT_BUMPER);
     if (right > bumper_threshold) {
         return 1;
     }
     
-    int left = AD_ReadADPin(LEFT_BUMPER);
-    if (left > bumper_threshold) {
-        return 2;
-    }
+    
 
     return 0;
 }
