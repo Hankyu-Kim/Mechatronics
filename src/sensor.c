@@ -63,7 +63,7 @@ void Beacon_Detector_Init(void)
 // Motor Control
 // ==========================================
 
-#define LEFT_MOTOR_SCALE  (7.53f / 8.0f)
+#define LEFT_MOTOR_SCALE  (7.55f / 8.0f)
 #define DIFFERENTIAL_SCALE 0.8f
 
 void Motor_Control(MotorState state, unsigned int motor_speed)
