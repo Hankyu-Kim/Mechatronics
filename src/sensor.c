@@ -2,7 +2,7 @@
 #include "sensor.h"
 
 int bumper_threshold = 1000;
-int beacon_threshold = 500;
+int beacon_threshold = 20;
 
 // ==========================================
 // Initialization
@@ -63,7 +63,7 @@ void Beacon_Detector_Init(void)
 // Motor Control
 // ==========================================
 
-#define LEFT_MOTOR_SCALE  (7.55f / 8.0f)
+#define LEFT_MOTOR_SCALE  (7.36f / 8.0f)
 #define DIFFERENTIAL_SCALE 0.8f
 
 void Motor_Control(MotorState state, unsigned int motor_speed)
@@ -89,15 +89,15 @@ void Motor_Control(MotorState state, unsigned int motor_speed)
             IO_PortsWritePort(MOTOR_PORT, IN1 | IN4);
             break;
 
-//        case DIFFERENTIAL_LEFT_DRIVE:
-//            left_speed = motor_speed * DIFFERENTIAL_SCALE;
-//            IO_PortsWritePort(MOTOR_PORT, IN1 | IN3);
-//            break;
-//
-//        case DIFFERENTIAL_RIGHT_DRIVE:
-//            right_speed = motor_speed * DIFFERENTIAL_SCALE;
-//            IO_PortsWritePort(MOTOR_PORT, IN1 | IN3);
-//            break;
+        case DIFFERENTIAL_LEFT_DRIVE:
+            left_speed = motor_speed * DIFFERENTIAL_SCALE;
+            IO_PortsWritePort(MOTOR_PORT, IN1 | IN3);
+            break;
+
+        case DIFFERENTIAL_RIGHT_DRIVE:
+            right_speed = motor_speed * DIFFERENTIAL_SCALE;
+            IO_PortsWritePort(MOTOR_PORT, IN1 | IN3);
+            break;
 
         case STOP:
             IO_PortsClearPortBits(MOTOR_PORT, IN1 | IN2 | IN3 | IN4);

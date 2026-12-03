@@ -61,8 +61,10 @@
 
 typedef enum {
     InitPState,
+    INIT_STOPPING,
     RUNNING,
     ALLIGNING,
+    ALLIGNING2,
     ON_TAPE,
     TURNING,
     CORRECTING_LEFT,
@@ -91,8 +93,10 @@ typedef enum {
 
 static const char *StateNames[] = {
     "InitPState",
+    "INIT_STOPPING",
     "RUNNING",
     "ALLIGNING",
+    "ALLIGNING2",
     "ON_TAPE",
     "TURNING",
     "CORRECTING_LEFT",
@@ -206,11 +210,28 @@ switch (CurrentState) {
 
     case InitPState:
         if (ThisEvent.EventType == ES_INIT) {
-            nextState = RUNNING;
+            nextState = INIT_STOPPING;
             makeTransition = TRUE;
             ThisEvent.EventType = ES_NO_EVENT;
         }
         break;
+        
+    case INIT_STOPPING:
+        if (ThisEvent.EventType == ES_ENTRY) {
+            Motor_Control(STOP, 0);
+            ES_Timer_InitTimer(AIMING_TIMER, 1000); // hold for a while
+        }
+
+        else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == AIMING_TIMER) {
+            nextState = DETECTING;
+            makeTransition = TRUE;
+            ThisEvent.EventType = ES_NO_EVENT;
+        }
+
+        else if (ThisEvent.EventType == ES_EXIT) {
+            ES_Timer_StopTimer(AIMING_TIMER);
+        }
+    break;
             
     case RUNNING:
         if (ThisEvent.EventType == ES_ENTRY) {
@@ -225,7 +246,7 @@ switch (CurrentState) {
             uint8_t right = (ThisEvent.EventParam >> 3) & 1; 
             uint8_t back   = (ThisEvent.EventParam >> 2) & 1;
 
-            if ((front_left == 0 && center == 1) || (front == 0 && center == 1)) {
+            if (center == 1) {
                 nextState = ALLIGNING;
                 makeTransition = TRUE;
                 ThisEvent.EventType = ES_NO_EVENT;
@@ -257,7 +278,27 @@ switch (CurrentState) {
             uint8_t center = (ThisEvent.EventParam >> 4) & 1; 
             uint8_t right = (ThisEvent.EventParam >> 3) & 1; 
             uint8_t back   = (ThisEvent.EventParam >> 2) & 1;
-            if (front == 1 && center == 1) { 
+            if (front_right == 1) { 
+                nextState = ALLIGNING2;
+                makeTransition = TRUE;
+                ThisEvent.EventType = ES_NO_EVENT;
+            }
+        }
+        break;
+        
+    case ALLIGNING2:
+        if (ThisEvent.EventType == ES_ENTRY) {
+            Motor_Control(TURN_RIGHT, TurningVelocity);
+        }
+
+        else if (ThisEvent.EventType == CHECK_IR_PATTERN) {
+            uint8_t front_left = (ThisEvent.EventParam >> 7) & 1;
+            uint8_t front = (ThisEvent.EventParam >> 6) & 1; 
+            uint8_t front_right = (ThisEvent.EventParam >> 5) & 1; 
+            uint8_t center = (ThisEvent.EventParam >> 4) & 1; 
+            uint8_t right = (ThisEvent.EventParam >> 3) & 1; 
+            uint8_t back   = (ThisEvent.EventParam >> 2) & 1;
+            if (front == 1) { 
                 nextState = ON_TAPE;
                 makeTransition = TRUE;
                 ThisEvent.EventType = ES_NO_EVENT;
@@ -287,21 +328,21 @@ switch (CurrentState) {
                 makeTransition = TRUE;
                 ThisEvent.EventType = ES_NO_EVENT;            
             }
+            
+            else if (front_left == 0 && front == 0 && front_right == 0 && center == 0 && right == 0 && back == 0) {
+                nextState = RUNNING; // correcting to left
+                makeTransition = TRUE;
+                ThisEvent.EventType = ES_NO_EVENT;
+            }
 
-            else if (front_left == 0 && front == 1 && front_right == 1) {
+            else if (front_left == 0 && front_right == 1) {
                 nextState = CORRECTING_RIGHT; // correcting to right
                 makeTransition = TRUE;
                 ThisEvent.EventType = ES_NO_EVENT;
             }
 
-            else if (front_left == 1 && front == 1 && front_right == 0) {
+            else if (front_left == 1 && front_right == 0) {
                 nextState = CORRECTING_LEFT; // correcting to left
-                makeTransition = TRUE;
-                ThisEvent.EventType = ES_NO_EVENT;
-            }
-
-            else if (front_left == 0 && front == 0 && front_right == 0 && center == 0 && right == 0 && back == 0) {
-                nextState = RUNNING; // correcting to left
                 makeTransition = TRUE;
                 ThisEvent.EventType = ES_NO_EVENT;
             }
@@ -312,7 +353,7 @@ switch (CurrentState) {
                 ThisEvent.EventType = ES_NO_EVENT;
             }
             
-            else if (other_side == 0) {
+            else if (front_left == 1 && front == 1 && front_right == 0 && center == 1 && right == 0) { // wrong way
                 nextState = ROTATING;
                 makeTransition = TRUE;
                 ThisEvent.EventType = ES_NO_EVENT;
@@ -400,7 +441,7 @@ switch (CurrentState) {
     case DETOUR_RIGHT_TURN:
         if (ThisEvent.EventType == ES_ENTRY) {
             Motor_Control(TURN_RIGHT, TurningVelocity);
-            ES_Timer_InitTimer(DETOUR_TIMER, 1150); // should be 90 degree
+            ES_Timer_InitTimer(DETOUR_TIMER, 1350); // should be 90 degree
         }
 
         else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == DETOUR_TIMER) {
@@ -499,7 +540,7 @@ switch (CurrentState) {
     case DETOUR_LEFT_TURN2:
         if (ThisEvent.EventType == ES_ENTRY) {
             Motor_Control(TURN_LEFT, TurningVelocity);
-            ES_Timer_InitTimer(DETOUR_TIMER, 1100); // should be 90 degree
+            ES_Timer_InitTimer(DETOUR_TIMER, 1200); // should be 90 degree
         }
 
         else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == DETOUR_TIMER) {
@@ -640,15 +681,6 @@ switch (CurrentState) {
         if (ThisEvent.EventType == ES_ENTRY) {
             Motor_Control(TURN_RIGHT, TurningVelocity);
         }
-        
-            uint8_t back   = (ThisEvent.EventParam >> 2) & 1;
-
-            // Detect right corner
-            if (back == 1) {
-                nextState = DETECTING;
-                makeTransition = TRUE;
-                ThisEvent.EventType = ES_NO_EVENT;            
-            }
 
         else if (ThisEvent.EventType == CHECK_BEACON_DETECTOR) {
             if (ThisEvent.EventParam == 1) { // detected
@@ -656,12 +688,6 @@ switch (CurrentState) {
                 makeTransition = TRUE;
                 ThisEvent.EventType = ES_NO_EVENT;
             }
-        }
-        
-        else if (ThisEvent.EventType == CHECK_BUMPER) {
-            nextState = DETOUR_DRIVE_BACK;
-            makeTransition = TRUE;
-            ThisEvent.EventType = ES_NO_EVENT;
         }
         break;
         
@@ -735,7 +761,7 @@ switch (CurrentState) {
     case AIMING_LEFT: // AIMING FROM LEFT
         if (ThisEvent.EventType == ES_ENTRY) {
             Motor_Control(TURN_RIGHT, TurningVelocity);
-            ES_Timer_InitTimer(AIMING_TIMER, 1400); // should be 90 degree
+            ES_Timer_InitTimer(AIMING_TIMER, 1350); // should be 90 degree
         }
 
         else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == AIMING_TIMER) {
@@ -752,7 +778,7 @@ switch (CurrentState) {
     case AIMING_RIGHT: // AIMING FROM RIGHT
         if (ThisEvent.EventType == ES_ENTRY) {
             Motor_Control(TURN_RIGHT, TurningVelocity);
-            ES_Timer_InitTimer(AIMING_TIMER, 1600); // should be 90 degree
+            ES_Timer_InitTimer(AIMING_TIMER, 1550); // should be 90 degree
         }
 
         else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == AIMING_TIMER) {
@@ -786,7 +812,7 @@ switch (CurrentState) {
     case ROTATING:
         if (ThisEvent.EventType == ES_ENTRY) {
             Motor_Control(TURN_LEFT, TurningVelocity);
-            ES_Timer_InitTimer(ROTATING_TIMER, 2200); // should be 90 degree
+            ES_Timer_InitTimer(ROTATING_TIMER, 2200); // should be 180 degree
         }
 
         else if (ThisEvent.EventType == ES_TIMEOUT && ThisEvent.EventParam == ROTATING_TIMER) {
